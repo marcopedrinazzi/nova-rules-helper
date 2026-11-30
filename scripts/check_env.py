@@ -2,6 +2,7 @@
 import sys
 import subprocess
 import importlib.util
+import shutil
 
 def check_package(package_name):
     """Check if a Python package is installed."""
@@ -9,15 +10,26 @@ def check_package(package_name):
     return spec is not None
 
 def check_decision_support():
-    """Check the Decision components required by the packaged test runner."""
+    """Check the NOVA version and Decision components required by the runner."""
+    try:
+        from packaging.version import Version
+        from nova import __version__
+    except ImportError as error:
+        print(f"[MISSING] Cannot check NOVA version: {error}")
+        return False
+
+    if Version(__version__) < Version("0.4.1"):
+        print(f"[OUTDATED] NOVA {__version__} (requires 0.4.1 or later)")
+        return False
+
     try:
         from nova.core.decision_parser import has_typed_llm
         from nova.core.decision import NovaEvaluationError
         from nova.evaluators.decision.config import DecisionConfig
     except ImportError as error:
-        print(f"[MISSING] Nova decision model checks under llm:: {error}")
+        print(f"[MISSING] NOVA decision model support: {error}")
         return False
-    print("[OK] Nova decision model checks under llm:")
+    print(f"[OK] NOVA {__version__} supports typed questions under llm:")
     return True
 
 def check_command(command_name):
@@ -31,7 +43,7 @@ def check_command(command_name):
 def run_checks():
     """Verify core dependencies for Nova Rules validation and testing."""
     # python packages
-    required_pkgs = ["nova", "colorama", "yaml"]
+    required_pkgs = ["nova", "colorama", "yaml", "sentence_transformers", "transformers"]
     # shell commands
     required_cmds = ["yamllint"]
     
@@ -56,9 +68,11 @@ def run_checks():
             missing.append(cmd)
             
     if missing:
-        print("\nDependencies missing! Please run:")
-        print("pip install --upgrade nova-hunting yamllint")
-        print("Nova must support noul, choice, and score declarations under llm:; upgrade to a compatible build.")
+        print("\nInstall or upgrade the required dependencies:")
+        if shutil.which("uv"):
+            print(f'uv pip install --python "{sys.executable}" --upgrade -r requirements.txt')
+        else:
+            print(f'"{sys.executable}" -m pip install --upgrade -r requirements.txt')
         return False
         
     print("\nAll core dependencies found.")

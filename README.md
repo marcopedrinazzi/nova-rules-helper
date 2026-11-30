@@ -26,7 +26,7 @@ pip install -r requirements.txt
 cp -r . ~/.gemini/skills/nova-rules-helper
 ```
 
-Use a `nova-hunting` build supporting decision model checks under `llm:`. Run `python3 scripts/check_env.py` to verify compatibility before using the helpers.
+The requirements install NOVA 0.4.1 or later with semantic matching support. Run `python3 scripts/check_env.py` to check the installed tools before using the helpers.
 
 ## Usage
 

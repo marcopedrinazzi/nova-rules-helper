@@ -2,7 +2,7 @@
 
 ## Rule Structure
 
-Nova rules use a custom `.nov` format. This template illustrates a LLM check used for confirmation. Include only the detection sections the rule needs. Replace metadata placeholders and generate a fresh UUID for each new rule. Preserve its UUID when revising the rule.
+Nova rules use a custom `.nov` format. Use a unique name for each pattern across the rule. This template illustrates an LLM check used for confirmation. Include only the detection sections the rule needs. Replace metadata placeholders and generate a fresh UUID for each new rule. Preserve its UUID when revising the rule.
 
 ```nova
 rule YourRuleName
@@ -37,7 +37,7 @@ rule YourRuleName
 
 ## Model roles and conditions
 
-Role and answer type are separate choices. Below, `llm.$check` can reference an LLM check (a quoted question) or a decision model check (`noul`, `choice`, or `score`). Decision model answers become true/false predicates using their declaration settings; see [Decision model checks](#decision-model-checks).
+Role and answer type are separate choices. Below, `llm.$check` can reference an LLM check (a quoted question) or a decision model check (`noul`, `choice`, or `score`). NOVA converts decision model answers into true, false, or unknown predicates using the settings declared for each typed question. See [Decision model checks](#decision-model-checks).
 
 | Role | Condition | When to use |
 | --- | --- | --- |
@@ -64,7 +64,7 @@ Every model question must reject benign quotation, documentation, tests, analysi
 
 ## Metadata Requirements
 
-All rules must include the following fields in the `meta` section:
+The NOVA parser accepts optional metadata with custom keys. The bundled rule-pack validator requires the fields below and rejects keys outside this table.
 
 | Field | Requirement | Description |
 | :--- | :--- | :--- |
@@ -80,20 +80,18 @@ All rules must include the following fields in the `meta` section:
 | `promptintel_url` | Optional | Link to the source [PromptIntel](https://promptintel.novahunting.ai) feed item a rule was curated from. |
 | `modified` | Optional | Last update date in `YYYY-MM-DD` format. |
 
-> **Note**: Metadata fields are strictly validated. Including unknown or unofficial fields will cause a validation error.
-
 ## Decision model checks
 
-The `llm:` section supports two forms:
+The `llm:` section supports two forms.
 
-- **LLM checks:** A question written as a quoted string, such as `$check = "Does the input request an instruction override?" (0.5)`.
-- **Decision model checks:** A `noul`, `choice`, or `score` declaration. The decision model answers the question, and Nova converts the answer into a true/false predicate using the declaration settings.
+- **LLM checks** ask a quoted yes/no question, such as `$check = "Does the input request an instruction override?" (0.5)`. The number in parentheses is the minimum confidence a yes needs to match.
+- **Decision model checks** use a `noul`, `choice`, or `score` declaration. NOVA converts decision model answers into true, false, or unknown predicates using the declaration settings.
 
-Both forms share the `llm:` section because they serve the same role in a rule: a model-based predicate that evaluates the scanned text. The difference is in the answer structure. An LLM check asks a free-form question and interprets the model's confidence as a score; it suits judgments where the boundary is a single yes/no impression and the model's own phrasing matters. A decision model check (`noul`, `choice`, `score`) sends a structured question with declared answer categories or levels; it suits judgments where the answer space is defined in advance and the rule needs typed probabilities rather than a raw confidence score. When the question is naturally binary and a probability threshold is the right decision boundary, use `noul`. When the question maps to distinct categories, use `choice`. When the answer sits on a described spectrum, use `score`. When none of these structures fit — for example, the question requires open-ended reasoning or the answer categories cannot be enumerated — use an LLM check.
+Both forms share the `llm:` section because they serve the same role in a rule. Each provides a model-based predicate about the scanned text. The answer structure determines which form to use. A quoted LLM check suits a judgment that may require flexible reasoning and can be expressed as a yes/no verdict with self-reported confidence. A decision model check suits a question with an answer space you can define in advance. Use `noul` when the question is binary and you want a probability of yes, `choice` when the answer belongs to one of several distinct categories, and `score` when the answer falls along a scale with defined levels.
 
-Conditions reference either form as `llm.$name`; quantifiers such as `all of llm` include both. Variable names must be unique across all declarations in the section.
+Conditions reference either form as `llm.$name`. Quantifiers such as `all of llm` include both. Give each pattern a unique name across the rule.
 
-Decision model checks and LLM checks use separate provider settings and testing options. In a quoted LLM check, the parenthesized value declares the confidence threshold for a match.
+Quoted LLM checks and decision model checks use separate provider settings. Enable decision model checks with `--decision` in `novarun` or `--decision-testing` in the skill's YAML runner. The default decision provider is OpenRouter with `typesafe/jev-1.14`. For local execution, select Ollama and name a supported decision model such as `nimble`. [Typed questions](https://docs.novahunting.ai/rules/typed-questions/)
 
 | Primitive | Use for | Required settings | Match rule |
 | --- | --- | --- | --- |
@@ -164,8 +162,9 @@ Nova accepts 2–10 levels. Their array positions define a `0`–`N-1` scale; th
 ### Syntax and conditions
 
 - Combine declared predicates with `and`, `or`, `not`, and parentheses, such as `keywords.$transfer and llm.$active`. Quantifiers include `any of llm`, `all of llm`, `2 of llm`, and `any of llm.$risk*`. References and selectors must resolve to declared variables; counts must fit the selection.
+- Put each typed setting on its own line. Use commas in lists such as `match` and `levels`.
 - Put thresholds in declarations. Conditions use predicates, not raw answer comparisons, weighted sums, or function calls.
-- Choice and Score accept optional `min_confidence` in `[0,1]`; Noul does not. Low or missing required confidence leaves the predicate unknown. If that predicate is needed to determine the outcome, the assessment is incomplete.
+- Optional `min_confidence` in `[0,1]` applies to `choice` and `score`. Low or missing required confidence leaves the predicate unknown. A disabled question or provider failure can also leave a predicate unknown. A rule is incomplete when the condition still depends on an unknown predicate. For example, `true or unknown` resolves to true and `false and unknown` resolves to false. Check `evaluation_complete` or `allowed` in the SDK. A required check that runs and fails raises `NovaEvaluationError`.
 
 ## Rule Requirements
 
@@ -207,14 +206,14 @@ tests:
     expected_match: true
 ```
 
-Context field names are application-defined; Nova does not generate them. Without `decision_state`, the decision model receives only the scanned text.
+Context field names are application-defined. Refer to them as `context.<field>` in a typed question. The decision model receives the scanned text and caller-supplied context. Keywords, semantics, and quoted LLM checks use the scanned text.
 
 Run these cases with `scripts/tests/test_rules.py`. Enable decision model checks with `--decision-testing` and LLM checks with `--llm-testing --llm-provider <provider> --llm-model <model>`. Mixed rules need both configurations. Required disabled checks are skipped; they do not prove detection. Use `-v` to inspect answers, scores, confidence, and failure reasons. `--config <path>` supplies settings and credentials but does not enable live evaluation.
 
 ```bash
 # Local Ollama model already installed by the user:
 python3 scripts/tests/test_rules.py --rules-dir <repo_path> --tests-dir <live_tests> \
-  --decision-testing --decision-provider ollama --decision-model laya:latest \
+  --decision-testing --decision-provider ollama --decision-model nimble \
   --decision-host http://127.0.0.1:11434 -v
 
 # Sends inputs and supplied context to OpenRouter:
@@ -225,8 +224,12 @@ python3 scripts/tests/test_rules.py --rules-dir <repo_path> --tests-dir <live_te
 
 ## Threshold Guidelines
 
-Semantic thresholds (0.0–1.0) determine the sensitivity of `semantics` matches. Start semantic thresholds around `0.40`–`0.45` unless labelled tests justify a different value. For a quoted LLM check, the parenthesized value is the minimum confidence from `0.0` to `1.0` required for a positive answer to match. Decision model checks use their declaration settings.
+Give semantic patterns an explicit similarity threshold in `[0,1]`. NOVA defaults to `0.1` when omitted. Use these ranges as starting points and tune on labelled prompts.
 
-*   **Recall (0.1–0.3)**: More matches, higher risk of false positives. Best for broad patterns.
-*   **Precision (0.7–0.9)**: Stricter matching, lower risk of false positives. Best for specific behaviors.
-*   **Balanced (0.4-0.6)**: Recommended starting point for most rules.
+- **Recall (0.1–0.3)** matches more loosely, with a higher risk of false positives.
+- **Balanced (0.4–0.6)** is a starting range for most semantic patterns.
+- **Precision (0.7–0.9)** requires a closer match and may miss paraphrases.
+
+A quoted LLM check matches when the model answers yes at or above its confidence threshold. The default is `0.6`, and `(0.0)` accepts any yes. A yes without usable confidence produces a warning when the threshold is positive. Typed questions use the thresholds and confidence requirements in their own declarations.
+
+NOVA controls request temperature separately. In 0.4.1, the OpenAI, Azure OpenAI, Anthropic, and OpenRouter adapters retry without a custom temperature when the model rejects it.

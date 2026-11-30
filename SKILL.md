@@ -15,7 +15,7 @@ Use the bundled generator, validators, and runner when they cover the task. Edit
 
 ### 1. Locate the rules and check the environment
 
-Find the target `nova-rules` repository using `CATEGORIES.md` or existing `.nov` files in the current directory, siblings, or parents. Pass its path to the tools. This skill requires a `nova-hunting` build supporting decision model checks under `llm:`, even for tests without decision model checks, plus `yamllint`.
+Find the target `nova-rules` repository using `CATEGORIES.md` or existing `.nov` files in the current directory, siblings, or parents. Pass its path to the tools. Run `pip install -r requirements.txt` to install NOVA 0.4.1 or later with semantic matching support and `yamllint`. NOVA 0.4.1 fixes conditions that require both semantics and a quoted LLM check. For older rules, see the [0.4 upgrade guide](https://docs.novahunting.ai/reference/upgrading/).
 
 ```bash
 python3 scripts/check_env.py
@@ -39,7 +39,7 @@ Read the relevant parts of [rules.md](references/rules.md):
 - [Structure](references/rules.md#rule-structure), [metadata](references/rules.md#metadata-requirements), and [rule requirements](references/rules.md#rule-requirements) for valid files. Choose the most specific category in [CATEGORIES.md](references/CATEGORIES.md).
 - [Detection design](references/rules.md#detection-design) for evidence and prompt design.
 - [Model roles](references/rules.md#model-roles-and-conditions) to choose standalone, confirmation, or independent fallback. Do not impose a keyword gate automatically.
-- [Decision model checks](references/rules.md#decision-model-checks) for `noul`, `choice`, and `score` declarations and answer types.
+- [Decision model checks](references/rules.md#decision-model-checks) for typed `noul`, `choice`, and `score` declarations and answer types.
 - [Threshold guidelines](references/rules.md#threshold-guidelines) for semantic, LLM check, and decision model settings.
 
 ### 4. Write representative YAML cases
