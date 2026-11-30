@@ -1,2 +1,2 @@
-nova-hunting
+nova-hunting[semantic]>=0.4.1
 yamllint

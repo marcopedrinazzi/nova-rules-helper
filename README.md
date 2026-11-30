@@ -6,11 +6,11 @@ An **LLM Agent Skill** that provides expert-level assistance for authoring, vali
 
 The **nova-rules-helper** equips your LLM agent with the tools and context needed to be your primary assistant in detection engineering for Nova rules:
 
-- **Intelligent Rule Authoring**: Helps you draft high-quality Nova rules with tailored detection logic and matching YAML tests.
+- **Intelligent Rule Authoring**: Helps you draft Nova rules using keywords, semantics, LLM checks, and decision model checks under `llm:`.
 - **Validation & Quality Control**: Automatically checks your work for syntax errors, metadata gaps (UUIDs, severity), and taxonomy alignment.
 - **YAML Test Linting**: Ensures all YAML test cases are correctly formatted and follow the project's style guide using `yamllint`.
-- **Coverage Auditing**: Assists in maintaining 100% test coverage by identifying rules that lack corresponding YAML tests.
-- **Functional Verification**: Runs local test suites to verify rule performance across keywords, semantic similarity, and LLM-based evaluation.
+- **Coverage Auditing**: Identifies rules without runnable YAML cases and validates their rule file/name references. This checks test presence; run the functional tests to verify outcomes.
+- **Functional Verification**: Runs rule tests across keywords, semantic similarity, LLM evaluation, and explicitly enabled live decision models.
 
 ## Installation
 
@@ -25,6 +25,8 @@ pip install -r requirements.txt
 # Copy to your agent's skills folder (gemini in the example)
 cp -r . ~/.gemini/skills/nova-rules-helper
 ```
+
+The requirements install NOVA 0.4.1 or later with semantic matching support. Run `python3 scripts/check_env.py` to check the installed tools before using the helpers.
 
 ## Usage
 
@@ -52,11 +54,26 @@ The agent executes the test runner and provides a detailed report on:
 - Semantic similarity scores.
 - LLM confidence levels (if configured).
 
+### Decision model rule tests
+
+Create a starter rule and YAML prompt tests. Refine the prompts for the behavior being detected:
+
+```bash
+python3 scripts/create_rule.py InstructionOverride \
+  --category prompt_manipulation/jailbreak --decision noul \
+  --rules-dir ./rules --tests-dir ./tests
+python3 scripts/tests/test_rules.py --rules-dir ./rules --tests-dir ./tests -v
+```
+
+Choose `noul`, `choice`, or `score` with `--decision`. Add `--decision-testing`
+and select a provider/model to evaluate the prompts. Required decision model checks are
+skipped without that flag; see [Rule testing](references/rules.md#rule-testing).
+
 ## What's Included
 
 The skill embeds authoritative Nova standards directly into the agent's context:
 
-1. **[Nova Rules Guide](references/rules.md)** — A complete developer's guide for Nova rules.
+1. **[Nova Rules Guide](references/rules.md)** — A guide to Nova rules, including LLM checks (quoted questions) and decision model checks (`noul`, `choice`, and `score`) under `llm:`.
 2. **[Nova Rules Categories](references/CATEGORIES.md)** — This document defines the four main categories and their subcategories for Nova rules, based on the [official Nova taxonomy](https://promptintel.novahunting.ai/taxonomy)
 3. **Helper Suite** — Python scripts for automated syntax checking, metadata validation, YAML linting, and coverage auditing
 
