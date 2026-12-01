@@ -13,7 +13,7 @@ each prompt and compares the actual outcome with the expected one.
 
 Decision model checks evaluate prompts through a live model only with --decision-testing.
 Required decision model checks are otherwise skipped. Optional decision_state supplies
-caller context; expected_match: null expects an incomplete live evaluation.
+caller context. An incomplete live evaluation fails the test.
 
 The test runner also supports:
 - **Keyword Matching**: The default and most common type of matching.
@@ -97,8 +97,8 @@ def load_test_cases(tests_dir: str) -> List[Dict[str, Any]]:
                             raise ValueError(f"{fpath}: {field} must be a nonempty string")
                     if not isinstance(rule_file, str) or not rule_file.strip():
                         raise ValueError(f"{fpath}: rule_file must be a nonempty string")
-                    if "expected_match" not in tc or (tc["expected_match"] is not None and type(tc["expected_match"]) is not bool):
-                        raise ValueError(f"{fpath}: expected_match must be true, false, or null")
+                    if type(tc.get("expected_match")) is not bool:
+                        raise ValueError(f"{fpath}: expected_match must be true or false")
                     if ("prompt" in tc) == ("prompts" in tc):
                         raise ValueError(f"{fpath}: provide exactly one of prompt or prompts")
                     if "prompt" in tc:
@@ -144,7 +144,7 @@ def load_rules_from_file(
 def run_test(
     rule: NovaRule,
     prompt: str,
-    expected_match: Optional[bool],
+    expected_match: bool,
     llm_evaluator: Optional[LLMEvaluator] = None,
     verbose: bool = False,
     *, decision_config=None, decision_state=None, decision_evaluator=None,
@@ -163,7 +163,7 @@ def run_test(
     Args:
         rule: The `NovaRule` object to be tested.
         prompt: The input prompt to test against the rule.
-        expected_match: True/False for a completed result, or None for incomplete.
+        expected_match: The expected match result.
         llm_evaluator: An optional `LLMEvaluator` instance. If provided, LLM-based
                        evaluation will be performed.
         verbose: If `True`, includes additional details in the output message.
@@ -175,8 +175,8 @@ def run_test(
         A tuple containing the test status ("pass", "fail", or "skip") and a
         detailed message about the test result.
     """
-    if expected_match is not None and type(expected_match) is not bool:
-        return "fail", "expected_match must be true, false, or null (incomplete)"
+    if type(expected_match) is not bool:
+        return "fail", "expected_match must be true or false"
     if isinstance(decision_config, DecisionConfig):
         resolved_config = decision_config
     else:
@@ -202,9 +202,8 @@ def run_test(
         if all(any(pattern in warning.lower() for pattern in _SKIP_PATTERNS) for warning in warnings):
             return "skip", "; ".join(warnings)
         causes = causes or warnings
-    actual_match = result["matched"]
-    if causes or result.get("evaluation_complete") is False:
-        actual_match = None
+    complete = not causes and result.get("evaluation_complete") is not False
+    if not complete:
         causes = causes or [entry.rsplit(": ", 1)[-1] for entry in result.get("unresolved", [])]
         if causes and set(causes) <= {
             "disabled", "skipped", "llm_not_configured", "llm_unavailable", "semantics_not_configured",
@@ -214,8 +213,8 @@ def run_test(
                 "enable/configure their evaluators with --decision-testing or --llm-testing"
             )
 
-    # Build detail string with all available scores
-    detail = f"matched={actual_match}, expected={expected_match}"
+    outcome = f"matched={result['matched']}" if complete else "evaluation incomplete"
+    detail = f"{outcome}, expected={expected_match}"
     if causes:
         detail += f", incomplete={','.join(sorted(set(causes)))}"
     if verbose and result.get("decision_results"):
@@ -233,7 +232,7 @@ def run_test(
             llm_parts.append(f"{k}={v:.3f}")
         detail += f", llm={{{', '.join(llm_parts)}}}"
 
-    if actual_match == expected_match:
+    if complete and result['matched'] == expected_match:
         return "pass", detail
 
     return "fail", detail
@@ -333,7 +332,7 @@ def run(
         rule_name = tc.get("rule_name", "")
         test_name = tc.get("name")
         prompt = tc["prompt"]
-        expected_match = tc.get("expected_match")
+        expected_match = tc["expected_match"]
 
         if not test_name:
             source = os.path.basename(tc.get("_source_yaml", "unknown"))
@@ -348,11 +347,6 @@ def run(
 
         if not rule_name:
             print_fail(f"{test_name}: missing mandatory 'rule_name' field")
-            failed += 1
-            continue
-
-        if "expected_match" not in tc or (expected_match is not None and type(expected_match) is not bool):
-            print_fail(f"{test_name}: expected_match must be present and be true, false, or null")
             failed += 1
             continue
 

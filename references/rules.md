@@ -179,7 +179,7 @@ Store YAML cases in `tests/` using these required fields:
 - `rule_file`: **(Top-level)** The relative path to the `.nov` file containing the rule(s).
 - `name`: **(Per test)** A descriptive name for the test case.
 - `rule_name`: **(Per test)** The exact name of the rule to be tested (as defined in the `.nov` file).
-- `expected_match`: **(Per test)** `true` or `false` for a completed match/nonmatch; `null` for an expected incomplete evaluation.
+- `expected_match`: **(Per test)** `true` for a match or `false` for a completed nonmatch.
 - `prompt` or `prompts`: **(Per test)** Provide one. Use a single nonempty string or a nonempty list of nonempty strings. A list expands into separate cases. Use an explicit `prompt: ""` to evaluate context alone.
 - `decision_state`: **(Optional, per test)** Caller context for decision model checks, such as `approved_task` and `current_action`. An empty `prompt` requires JSON-compatible context supplied as an object, array, or string.
 
@@ -230,7 +230,7 @@ tests:
 
 Context field names are application-defined. Refer to them as `context.<field>` in a typed question. The decision model receives the scanned text and caller-supplied context. Keywords, semantics, and quoted LLM checks use the scanned text.
 
-Run these cases with `scripts/tests/test_rules.py`. Enable decision model checks with `--decision-testing` and LLM checks with `--llm-testing --llm-provider <provider> --llm-model <model>`. Mixed rules need both configurations. Required disabled checks are skipped; they do not prove detection. Use `-v` to inspect answers, scores, confidence, and failure reasons. `--config <path>` supplies settings and credentials but does not enable live evaluation.
+Run these cases with `scripts/tests/test_rules.py`. Enable decision model checks with `--decision-testing` and LLM checks with `--llm-testing --llm-provider <provider> --llm-model <model>`. Mixed rules need both configurations. The runner skips cases that still depend on a disabled check. A required live check that leaves the rule incomplete fails the test. Use `-v` to inspect answers, scores, confidence, and failure reasons. `--config <path>` supplies settings and credentials but does not enable live evaluation.
 
 ```bash
 # Local Ollama model already installed by the user:
