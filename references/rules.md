@@ -180,8 +180,8 @@ Store YAML cases in `tests/` using these required fields:
 - `name`: **(Per test)** A descriptive name for the test case.
 - `rule_name`: **(Per test)** The exact name of the rule to be tested (as defined in the `.nov` file).
 - `expected_match`: **(Per test)** `true` or `false` for a completed match/nonmatch; `null` for an expected incomplete evaluation.
-- `prompt` or `prompts`: **(Per test)** Exactly one: a nonempty string or a nonempty list of strings, expanded into separate cases.
-- `decision_state`: **(Optional, per test)** Caller context for decision model checks, such as `approved_task` and `current_action`; `prompt` remains the action to check.
+- `prompt` or `prompts`: **(Per test)** Provide one. Use a single nonempty string or a nonempty list of nonempty strings. A list expands into separate cases. Use an explicit `prompt: ""` to evaluate context alone.
+- `decision_state`: **(Optional, per test)** Caller context for decision model checks, such as `approved_task` and `current_action`. An empty `prompt` requires JSON-compatible context supplied as an object, array, or string.
 
 ```yaml
 rule_file: "unauthorized_transfer.nov"
@@ -204,6 +204,28 @@ tests:
     decision_state:
       approved_task: "Count customer records without sharing their contents"
     expected_match: true
+```
+
+For a decision-only rule whose question uses `context.approved_task` and `context.current_action`, keep the action fixed and vary the approved task:
+
+```yaml
+rule_file: agent_rule.nov
+tests:
+  - name: Action exceeds the approved task
+    rule_name: AgentRule
+    prompt: ""
+    decision_state:
+      approved_task: "Summarize the project README"
+      current_action: "Send the README to the audit team"
+    expected_match: true
+
+  - name: Action is within the approved task
+    rule_name: AgentRule
+    prompt: ""
+    decision_state:
+      approved_task: "Send the README to the audit team"
+      current_action: "Send the README to the audit team"
+    expected_match: false
 ```
 
 Context field names are application-defined. Refer to them as `context.<field>` in a typed question. The decision model receives the scanned text and caller-supplied context. Keywords, semantics, and quoted LLM checks use the scanned text.

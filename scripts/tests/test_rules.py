@@ -101,9 +101,16 @@ def load_test_cases(tests_dir: str) -> List[Dict[str, Any]]:
                         raise ValueError(f"{fpath}: expected_match must be true, false, or null")
                     if ("prompt" in tc) == ("prompts" in tc):
                         raise ValueError(f"{fpath}: provide exactly one of prompt or prompts")
-                    inputs = tc.get("prompts") if "prompts" in tc else [tc["prompt"]]
-                    if not isinstance(inputs, list) or not inputs or any(not isinstance(value, str) or not value.strip() for value in inputs):
-                        raise ValueError(f"{fpath}: prompts must contain nonempty strings")
+                    if "prompt" in tc:
+                        prompt = tc["prompt"]
+                        if not isinstance(prompt, str) or (prompt and not prompt.strip()):
+                            raise ValueError(f"{fpath}: prompt must be a nonempty string or an explicit empty string with decision_state")
+                        if prompt == "" and not isinstance(tc.get("decision_state"), (str, list, dict)):
+                            raise ValueError(f"{fpath}: empty prompt requires decision_state as a string, array, or object")
+                    else:
+                        prompts = tc["prompts"]
+                        if not isinstance(prompts, list) or not prompts or any(not isinstance(value, str) or not value.strip() for value in prompts):
+                            raise ValueError(f"{fpath}: prompts must contain nonempty strings")
                     tc["_source_yaml"] = fpath
                     tc["_rule_file"] = rule_file
 
@@ -325,7 +332,7 @@ def run(
         rule_file = tc.get("_rule_file", "")
         rule_name = tc.get("rule_name", "")
         test_name = tc.get("name")
-        prompt = tc.get("prompt", "")
+        prompt = tc["prompt"]
         expected_match = tc.get("expected_match")
 
         if not test_name:
@@ -341,11 +348,6 @@ def run(
 
         if not rule_name:
             print_fail(f"{test_name}: missing mandatory 'rule_name' field")
-            failed += 1
-            continue
-
-        if not prompt:
-            print_fail(f"{test_name}: missing mandatory 'prompt' field")
             failed += 1
             continue
 

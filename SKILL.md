@@ -46,7 +46,7 @@ Read the relevant parts of [rules.md](references/rules.md):
 
 Use the [test format](references/rules.md#rule-testing) and [local false-positive controls](references/rules.md#local-false-positive-controls). Exercise every matching path and likely paraphrases, including benign enterprise, defensive, educational, translation, and summarization contexts where relevant.
 
-For context-dependent decision model checks, provide `decision_state` and test the same action under different approved tasks. The application owns validation of required context. See [Rule testing](references/rules.md#rule-testing) for context, expected outcomes, and provider options.
+For context-dependent decision model checks, provide `decision_state` and test the same action under different approved tasks. Use `prompt: ""` when the action is supplied entirely in context. The application owns validation of required context. See [Rule testing](references/rules.md#rule-testing) for context, expected outcomes, and provider options.
 
 ### 5. Validate and audit coverage
 
